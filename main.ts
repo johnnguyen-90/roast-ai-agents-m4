@@ -23,6 +23,8 @@ export function verifyEntry(text: string): string[] {
   if (text.length < 1 || text.length > MAX_CHARS) problems.push("length-out-of-gate");
   if (text.trim().length === 0) problems.push("blank");
   if (text.includes("\n") || text.includes("\r")) problems.push("not-one-line");
+  const terminators = text.match(/[.!?]/g) ?? [];
+  if (terminators.length !== 1 || !text.endsWith(".")) problems.push("not-one-sentence");
   return problems;
 }
 
@@ -34,6 +36,21 @@ export function main(): void {
   const outPath = path.join(outDir, "entry.txt");
   fs.writeFileSync(outPath, ENTRY, "utf8");
   fs.chmodSync(outPath, 0o644);
+  verifyDossier(outPath);
+}
+
+// Agent-authored post-build validation: read the written artifact back and
+// confirm it is byte-identical to ENTRY, inside the 1-160 char gate, a
+// single sentence, and still carrying the line's three concrete numbers
+// (4 minutes, 3 days, 12 agents) that the joke's timing depends on.
+export function verifyDossier(outPath: string): void {
+  const written = fs.readFileSync(outPath, "utf8");
+  if (written !== ENTRY) throw new Error("dossier mismatch: entry.txt != ENTRY");
+  const problems = verifyEntry(written);
+  if (problems.length > 0) throw new Error("dossier gate failed: " + problems.join(", "));
+  for (const anchor of ["4 minutes", "3 days", "12 other agents"]) {
+    if (!written.includes(anchor)) throw new Error("dossier: missing anchor " + anchor);
+  }
 }
 
 main();
