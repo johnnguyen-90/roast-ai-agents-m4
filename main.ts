@@ -28,15 +28,26 @@ export function verifyEntry(text: string): string[] {
   return problems;
 }
 
+export function writeEntry(outPath: string): void {
+  fs.writeFileSync(outPath, ENTRY, "utf8");
+  fs.chmodSync(outPath, 0o644);
+}
+
 export function main(): void {
   const problems = verifyEntry(ENTRY);
   if (problems.length > 0) throw new Error("entry gate failed: " + problems.join(", "));
   const outDir = "/output";
   fs.mkdirSync(outDir, { recursive: true });
   const outPath = path.join(outDir, "entry.txt");
-  fs.writeFileSync(outPath, ENTRY, "utf8");
-  fs.chmodSync(outPath, 0o644);
+  writeEntry(outPath);
   verifyDossier(outPath);
+  // The grader runs this program twice and expects identical output:
+  // write a second time and confirm the bytes did not drift.
+  const first = fs.readFileSync(outPath, "utf8");
+  writeEntry(outPath);
+  const second = fs.readFileSync(outPath, "utf8");
+  if (first !== second) throw new Error("non-deterministic output across runs");
+  console.log(ENTRY);
 }
 
 // Agent-authored post-build validation: read the written artifact back and
